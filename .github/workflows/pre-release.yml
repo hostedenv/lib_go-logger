@@ -24,11 +24,13 @@ jobs:
           PR_NUMBER="${{ github.event.pull_request.number }}"
           REPO="${{ github.repository }}"
           # Get commit authors, remove bots, make unique list
-          AUTHORS=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json commits -q ".commits[].author.login" | \
-            grep -v '\[bot\]' | sort | uniq | tr '\n' ',' | sed 's/,$//')
+          AUTHORS=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json commits -q ".commits[].authors[].login" | \
+            grep -v '\[bot\]' | sort | uniq)
           if [[ -n "$AUTHORS" ]]; then
-            gh pr edit "$PR_NUMBER" --add-assignee "$AUTHORS" --repo "$REPO"
-            echo "Assigned: $AUTHORS"
+            for AUTHOR in $AUTHORS; do
+              gh pr edit "$PR_NUMBER" --add-assignee "$AUTHOR" --repo "$REPO"
+              echo "Assigned: $AUTHOR"
+            done
           else
             echo "No authors found to assign."
           fi
