@@ -2,6 +2,7 @@ name: Pre-release Pipeline
 
 on:
   pull_request:
+    types: [opened, synchronize]
     branches:
       - main
 
@@ -16,6 +17,23 @@ jobs:
     steps:
       - name: checkout-code
         uses: actions/checkout@v3
+
+      - name: add-all-pr-committers-as-assignees
+        if: github.event_name == 'pull_request'
+        run: |
+          PR_NUMBER="${{ github.event.pull_request.number }}"
+          REPO="${{ github.repository }}"
+          # Get commit authors, remove bots, make unique list
+          AUTHORS=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json commits -q ".commits[].author.login" | \
+            grep -v '\[bot\]' | sort | uniq | tr '\n' ',' | sed 's/,$//')
+          if [[ -n "$AUTHORS" ]]; then
+            gh pr edit "$PR_NUMBER" --add-assignee "$AUTHORS" --repo "$REPO"
+            echo "Assigned: $AUTHORS"
+          else
+            echo "No authors found to assign."
+          fi
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: set-up-go
         uses: actions/setup-go@v4
