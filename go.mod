@@ -1,4 +1,4 @@
-module github.com/hostedenv/hosted_go-logger
+module github.com/hostedenv/lib_go-logger
 
 go 1.24.0
 

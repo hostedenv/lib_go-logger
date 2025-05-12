@@ -1,0 +1,177 @@
+name: release-pipeline
+run-name: "release-pipeline for main branch by @${{ github.actor }}"
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  branches-validations:
+    name: branches-validations
+    runs-on: ubuntu-latest
+    outputs:
+      head_branch_type: ${{ steps.head_branch_type.outputs.head_branch_type }}
+    steps:
+      - name: get-pr-branches
+        id: pr_branches
+        run: |
+          head_branch=$(echo ${{ github.event.pull_request.head.ref }} | sed 's|refs/heads/||')
+          base_branch=$(echo ${{ github.event.pull_request.base.ref }} | sed 's|refs/heads/||')
+          echo "PR #${{ github.event.pull_request.number }} from $head_branch to $base_branch"
+          echo "head_branch=$head_branch" >> $GITHUB_OUTPUT
+          echo "base_branch=$base_branch" >> $GITHUB_OUTPUT
+
+      - name: head-branch-validation
+        run: |
+          echo "Selected head branch is: ${{ steps.pr_branches.outputs.head_branch }}"
+          if [[ ${{ steps.pr_branches.outputs.head_branch }} =~ ^(feature|refactor|chore|docs|fix)\/ ]]; then
+            echo "${{ steps.pr_branches.outputs.head_branch }} is a valid branch for generate a version"
+          else
+            echo "${{ steps.pr_branches.outputs.head_branch }} is not a valid branch for generate a version"
+            echo "Valid branch formats are: feature/, refactor/, chore/, docs/ or fix/"
+            exit 1
+          fi
+
+      - name: base-branch-validation
+        run: |
+          echo "Selected base branch is: ${{ steps.pr_branches.outputs.base_branch }}"
+          if [[ ${{ steps.pr_branches.outputs.base_branch }} =~ ^(main) ]]; then
+            echo "${{ steps.pr_branches.outputs.base_branch }} is a valid branch for generate a version"
+          else
+            echo "${{ steps.pr_branches.outputs.base_branch }} is not a valid branch for generate a version"
+            echo "Only develop branch is a valid base branch"
+            exit 1
+          fi
+
+      - name: get-head-branch-type
+        id: head_branch_type
+        run: |
+          if [[ ${{ steps.pr_branches.outputs.head_branch }} =~ ^(feature)\/ ]]; then
+            echo "Head Branch Type: feature"
+            echo "head_branch_type=feature" >> $GITHUB_OUTPUT
+          elif [[ ${{ steps.pr_branches.outputs.head_branch }} =~ ^(refactor)\/ ]]; then
+            echo "Head Branch Type: refactor"
+            echo "head_branch_type=refactor" >> $GITHUB_OUTPUT
+          elif [[ ${{ steps.pr_branches.outputs.head_branch }} =~ ^(chore)\/ ]]; then
+            echo "Head Branch Type: chore"
+            echo "head_branch_type=chore" >> $GITHUB_OUTPUT
+          elif [[ ${{ steps.pr_branches.outputs.head_branch }} =~ ^(docs)\/ ]]; then
+            echo "Head Branch Type: docs"
+            echo "head_branch_type=docs" >> $GITHUB_OUTPUT
+          elif [[ ${{ steps.pr_branches.outputs.head_branch }} =~ ^(fix)\/ ]]; then
+            echo "Head Branch Type: fix"
+            echo "head_branch_type=fix" >> $GITHUB_OUTPUT
+          fi
+
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout-code
+        uses: actions/checkout@v3
+        with:
+          fetch-depth: 0
+
+      - name: set-up-go
+        uses: actions/setup-go@v4
+        with:
+          go-version: '1.24.0'
+
+      - name: run-tests-with-coverage
+        id: test_coverage
+        run: |
+          go test -v -coverprofile=coverage.out ./...
+          go tool cover -func=coverage.out > coverage_summary.txt
+          COVERAGE=$(grep total: coverage_summary.txt | awk '{print $3}')
+          echo "COVERAGE=${COVERAGE}" >> $GITHUB_ENV
+          echo "coverage=${COVERAGE}" >> $GITHUB_OUTPUT
+
+      - name: get-latest-release
+        id: latest_release
+        run: |
+          LATEST_RELEASE=$(curl -s https://api.github.com/repos/${{ github.repository }}/releases/latest | jq -r .tag_name)
+          echo "LATEST_RELEASE=${LATEST_RELEASE}" >> $GITHUB_ENV
+          echo "latest_release=${LATEST_RELEASE}" >> $GITHUB_OUTPUT
+          echo "Latest release: ${LATEST_RELEASE}"
+
+      - name: generate-release-version
+        id: release_version
+        run: |
+          # Extract version number without 'v' prefix
+          CURRENT_VERSION=${LATEST_RELEASE#v}
+
+          # If no release exists yet, start with 0.1.0
+          if [ -z "$CURRENT_VERSION" ] || [ "$CURRENT_VERSION" = "null" ]; then
+            CURRENT_VERSION="0.1.0"
+          fi
+
+          # Split version into components
+          IFS='.' read -r -a VERSION_PARTS <<< "$CURRENT_VERSION"
+          MAJOR="${VERSION_PARTS[0]}"
+          MINOR="${VERSION_PARTS[1]}"
+          PATCH="${VERSION_PARTS[2]}"
+
+          # Check if patch version contains pre-release suffix and remove it
+          if [[ "$PATCH" == *-* ]]; then
+            PATCH=$(echo "$PATCH" | cut -d'-' -f1)
+          fi
+
+          # Create release version
+          RELEASE_VERSION="v${MAJOR}.${MINOR}.${PATCH}"
+          echo "RELEASE_VERSION=${RELEASE_VERSION}" >> $GITHUB_ENV
+          echo "release_version=${RELEASE_VERSION}" >> $GITHUB_OUTPUT
+          echo "Release version: ${RELEASE_VERSION}"
+
+      - name: fetch-commits
+        id: fetch_commits
+        run: |
+          #!/usr/bin/env bash
+          # Get the previous tag
+          PREVIOUS_TAG=$(git describe --tags --abbrev=0 --always 2>/dev/null || echo "")
+          
+          if [ -z "$PREVIOUS_TAG" ]; then
+            # If no previous tag, get all commits
+            COMMITS=$(git log --pretty=format:"- %s (by @%an)")
+          else
+            # Get commits since the last tag
+            COMMITS=$(git log ${PREVIOUS_TAG}..HEAD --pretty=format:"- %s (by @%an)")
+          fi
+          
+          # Save commits to a file
+          echo "$COMMITS" > commits.txt
+          
+          # Create a formatted version for the release body
+          {
+            echo "### Commits in this release:"
+            echo "<br/>"
+            echo "$COMMITS"
+          } > commits_list.md
+          BODY=$(cat commits_list.md)
+          BODY="${BODY//'%'/'%25'}"
+          BODY="${BODY//$'\n'/'<br/>'}"
+          BODY="${BODY//$'\r'/'%0D'}"
+          echo "commits_body=$BODY" >> $GITHUB_OUTPUT
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: create-github-release
+        id: create_release
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: ${{ env.RELEASE_VERSION }}
+          name: "Release ${{ env.RELEASE_VERSION }}"
+          body: |
+            Official release ${{ env.RELEASE_VERSION }}
+            
+            Test coverage: ${{ env.COVERAGE }}
+            
+            ${{ steps.fetch_commits.outputs.commits_body }}
+          prerelease: false
+          draft: false
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
