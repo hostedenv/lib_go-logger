@@ -175,6 +175,7 @@ jobs:
       - name: fetch-pr-commits
         id: fetch_commits
         run: |
+          #!/usr/bin/env bash
           PR_NUMBER="${{ github.event.pull_request.number }}"
           REPO="${{ github.repository }}"
 
@@ -189,13 +190,10 @@ jobs:
             echo "## Commits in this PR:"
             echo "$COMMITS"
           } > commits_list.md
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: read-commits-body
-        id: read_commits_body
-        run: |
           BODY=$(cat commits_list.md)
+          BODY="${BODY//'%'/'%25'}"
+          BODY="${BODY//$'\n'/'%0A'}"
+          BODY="${BODY//$'\r'/'%0D'}"
           echo "commits_body=$BODY" >> $GITHUB_OUTPUT
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -213,7 +211,7 @@ jobs:
 
             Test coverage: ${{ env.COVERAGE }}
 
-            ${{ steps.read_commits_body.outputs.commits_body }}
+            ${{ steps.fetch_commits.outputs.commits_body }}
           prerelease: true
           draft: false
           generate_release_notes: false
