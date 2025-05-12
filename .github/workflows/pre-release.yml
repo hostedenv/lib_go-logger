@@ -31,11 +31,11 @@ jobs:
       - name: head-branch-validation
         run: |
           echo "Selected head branch is: ${{ steps.pr_branches.outputs.head_branch }}"
-          if [[ ${{ steps.pr_branches.outputs.head_branch }} =~ ^(feature|refactor|chore|docs|fix)\/ ]]; then
+          if [[ ${{ steps.pr_branches.outputs.head_branch }} =~ ^(feature|refactor|chore|docs|fix|renovate|deps|dependabot)\/ ]]; then
             echo "${{ steps.pr_branches.outputs.head_branch }} is a valid branch for generate a version"
           else
             echo "${{ steps.pr_branches.outputs.head_branch }} is not a valid branch for generate a version"
-            echo "Valid branch formats are: feature/, refactor/, chore/, docs/ or fix/"
+            echo "Valid branch formats are: feature/, refactor/, chore/, docs/, fix/, /renovate, /deps or /dependabot"
             exit 1
           fi
 
@@ -67,6 +67,15 @@ jobs:
             echo "head_branch_type=docs" >> $GITHUB_OUTPUT
           elif [[ ${{ steps.pr_branches.outputs.head_branch }} =~ ^(fix)\/ ]]; then
             echo "Head Branch Type: fix"
+            echo "head_branch_type=fix" >> $GITHUB_OUTPUT
+          elif [[ ${{ steps.pr_branches.outputs.head_branch }} =~ ^(renovate)\/ ]]; then
+            echo "Head Branch Type: deps"
+            echo "head_branch_type=fix" >> $GITHUB_OUTPUT
+          elif [[ ${{ steps.pr_branches.outputs.head_branch }} =~ ^(dependabot)\/ ]]; then
+            echo "Head Branch Type: deps"
+            echo "head_branch_type=fix" >> $GITHUB_OUTPUT
+          elif [[ ${{ steps.pr_branches.outputs.head_branch }} =~ ^(deps)\/ ]]; then
+            echo "Head Branch Type: deps"
             echo "head_branch_type=fix" >> $GITHUB_OUTPUT
           fi
 
