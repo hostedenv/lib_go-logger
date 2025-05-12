@@ -145,7 +145,7 @@ jobs:
           echo '```' >> coverage_report.md
 
       - name: comment-pr-with-coverage
-        uses: thollander/actions-comment-pull-request@v2
+        uses: thollander/actions-comment-pull-request@v3
         with:
           filePath: coverage_report.md
           comment_tag: coverage
@@ -246,7 +246,7 @@ jobs:
           } > release_comment.md
 
       - name: comment-pr-with-release-info
-        uses: thollander/actions-comment-pull-request@v2
+        uses: thollander/actions-comment-pull-request@v3
         with:
           filePath: release_comment.md
           comment_tag: release
