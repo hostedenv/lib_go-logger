@@ -215,7 +215,7 @@ jobs:
             ${{ steps.fetch_commits.outputs.commits_body }}
           prerelease: true
           draft: false
-          generate_release_notes: false
+          generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
