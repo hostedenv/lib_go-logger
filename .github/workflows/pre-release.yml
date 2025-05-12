@@ -101,7 +101,7 @@ jobs:
             grep -v '\[bot\]' | sort | uniq)
           if [[ -n "$AUTHORS" ]]; then
             for AUTHOR in $AUTHORS; do
-              if [[ "$AUTHOR" != "actions-user"]]; then
+              if [[ "$AUTHOR" != "actions-user" ]]; then
                 gh pr edit "$PR_NUMBER" --add-assignee "$AUTHOR" --repo "$REPO"
                 echo "Assigned: $AUTHOR"
               fi
