@@ -36,7 +36,7 @@ jobs:
       - name: get-latest-release
         id: latest_release
         run: |
-          LATEST_RELEASE=$(curl -s https://api.github.com/repos/${{ github.repository }}/releases/latest | jq -r .tag_name)
+          LATEST_RELEASE=$(gh api -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" /repos/${{ github.repository }}/releases/latest | jq -r .tag_name)
           echo "LATEST_RELEASE=${LATEST_RELEASE}" >> $GITHUB_ENV
           echo "latest_release=${LATEST_RELEASE}" >> $GITHUB_OUTPUT
           echo "Latest release: ${LATEST_RELEASE}"
