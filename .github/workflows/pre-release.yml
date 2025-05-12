@@ -172,7 +172,28 @@ jobs:
           echo "prerelease_version=${PRERELEASE_VERSION}" >> $GITHUB_OUTPUT
           echo "Prerelease version: ${PRERELEASE_VERSION}"
 
+      - name: fetch-pr-commits
+        id: fetch_commits
+        run: |
+          PR_NUMBER="${{ github.event.pull_request.number }}"
+          REPO="${{ github.repository }}"
+
+          # Fetch commits from the PR
+          COMMITS=$(gh pr view $PR_NUMBER --repo $REPO --json commits -q '.commits[] | "- " + (.messageHeadline | rtrimstr("\n")) + " (by @" + (.authors[0].login) + ")"')
+
+          # Save commits to a file for use in both release and PR comment
+          echo "$COMMITS" > pr_commits.txt
+
+          # Create a formatted version for the release body
+          {
+            echo "## Commits in this PR:"
+            echo "$COMMITS"
+          } > commits_list.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: create-github-release
+        id: create_release
         uses: softprops/action-gh-release@v1
         with:
           tag_name: ${{ env.PRERELEASE_VERSION }}
@@ -183,8 +204,31 @@ jobs:
             Changes: ${{ github.event.pull_request.html_url }}
 
             Test coverage: ${{ env.COVERAGE }}
+
+            $(cat commits_list.md)
           prerelease: true
           draft: false
-          generate_release_notes: true
+          generate_release_notes: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: create-release-comment-file
+        run: |
+          {
+            echo "## 🚀 Pre-release Created: ${{ env.PRERELEASE_VERSION }}"
+            echo ""
+            echo "A pre-release has been created for this PR with the following details:"
+            echo ""
+            echo "- **Version:** ${{ env.PRERELEASE_VERSION }}"
+            echo "- **Release URL:** https://github.com/${{ github.repository }}/releases/tag/${{ env.PRERELEASE_VERSION }}"
+            echo "- **Test Coverage:** ${{ env.COVERAGE }}"
+            echo ""
+            echo "### Commits included in this release:"
+            cat pr_commits.txt
+          } > release_comment.md
+
+      - name: comment-pr-with-release-info
+        uses: thollander/actions-comment-pull-request@v2
+        with:
+          filePath: release_comment.md
+          comment_tag: release
