@@ -7,7 +7,7 @@ library:
   name: lib_lo-logger
   technology: go
   technology_version: 1.24
-  version: v0.1.1-pre.32
+  version: v0.1.1-pre.38
   depends:
     - a
   depended_by:
