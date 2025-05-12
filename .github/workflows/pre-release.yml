@@ -17,7 +17,6 @@ jobs:
     name: branches-validations
     runs-on: ubuntu-latest
     outputs:
-      head_branch: ${{ steps.pr_branches.outputs.head_branch }}
       head_branch_type: ${{ steps.head_branch_type.outputs.head_branch_type }}
     steps:
       - name: get-pr-branches
@@ -101,21 +100,10 @@ jobs:
         run: |
           PR_NUMBER="${{ github.event.pull_request.number }}"
           REPO="${{ github.repository }}"
-          BRANCH="${{ github.event.pull_request.head.ref }}"
-          LABEL=""
+          LABEL="${{ needs.branches-validations.outputs.head_branch_type }}"
 
-          if [[ "$BRANCH" =~ ^feature/ ]]; then
-            LABEL="feature"
-          elif [[ "$BRANCH" =~ ^fix/ ]]; then
-            LABEL="fix"
-          elif [[ "$BRANCH" =~ ^docs/ ]]; then
-            LABEL="docs"
-          elif [[ "$BRANCH" =~ ^refactor/ ]]; then
-            LABEL="refactor"
-          elif [[ "$BRANCH" =~ ^chore/ ]]; then
-            LABEL="chore"
-          else
-            echo "Branch name does not match an expected label pattern. No label added."
+          if [[ -z "$LABEL" ]]; then
+            echo "No branch type detected from branches-validations job. No label added."
             exit 0
           fi
 
