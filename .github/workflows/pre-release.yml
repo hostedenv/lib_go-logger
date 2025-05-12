@@ -177,8 +177,37 @@ jobs:
           MINOR="${VERSION_PARTS[1]}"
           PATCH="${VERSION_PARTS[2]}"
 
-          # Increment patch version for prerelease
-          PRERELEASE_VERSION="v${MAJOR}.${MINOR}.$((PATCH + 1))-pre.${GITHUB_RUN_NUMBER}"
+          # Check if any commit has breaking change indicators
+          PR_NUMBER="${{ github.event.pull_request.number }}"
+          REPO="${{ github.repository }}"
+
+          # Fetch commit messages from the PR
+          COMMIT_MESSAGES=$(gh pr view $PR_NUMBER --repo $REPO --json commits -q '.commits[].messageHeadline')
+
+          # Check for breaking change indicators in commit messages
+          if echo "$COMMIT_MESSAGES" | grep -E '!|Breaking|MAJOR|Breaking Changes'; then
+            echo "Breaking change detected in commit messages. Incrementing MAJOR version."
+            MAJOR=$((MAJOR + 1))
+            MINOR=0
+            PATCH=0
+          # If it's a feature branch, increment minor if first run, otherwise patch
+          elif [[ "${{ needs.branches-validations.outputs.head_branch_type }}" == "feature" ]]; then
+            if [[ "${GITHUB_RUN_NUMBER}" == "1" ]]; then
+              echo "Feature branch with first run. Incrementing MINOR version."
+              MINOR=$((MINOR + 1))
+              PATCH=0
+            else
+              echo "Feature branch with subsequent run. Incrementing PATCH version."
+              PATCH=$((PATCH + 1))
+            fi
+          else
+            # For all other branch types, increment patch
+            echo "Non-feature branch. Incrementing PATCH version."
+            PATCH=$((PATCH + 1))
+          fi
+
+          # Always use GITHUB_RUN_NUMBER with -pre prefix for prerelease
+          PRERELEASE_VERSION="v${MAJOR}.${MINOR}.${PATCH}-pre.${GITHUB_RUN_NUMBER}"
           echo "PRERELEASE_VERSION=${PRERELEASE_VERSION}" >> $GITHUB_ENV
           echo "prerelease_version=${PRERELEASE_VERSION}" >> $GITHUB_OUTPUT
           echo "Prerelease version: ${PRERELEASE_VERSION}"
@@ -186,7 +215,6 @@ jobs:
       - name: fetch-pr-commits
         id: fetch_commits
         run: |
-          #!/usr/bin/env bash
           PR_NUMBER="${{ github.event.pull_request.number }}"
           REPO="${{ github.repository }}"
 
