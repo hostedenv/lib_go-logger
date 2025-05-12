@@ -189,6 +189,11 @@ jobs:
             echo "## Commits in this PR:"
             echo "$COMMITS"
           } > commits_list.md
+          BODY=$(cat commits_list.md)
+          BODY="${BODY//'%'/'%25'}"
+          BODY="${BODY//$'\n'/'%0A'}"
+          BODY="${BODY//$'\r'/'%0D'}"
+          echo "commits_body=$BODY" >> $GITHUB_OUTPUT
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -205,7 +210,7 @@ jobs:
 
             Test coverage: ${{ env.COVERAGE }}
 
-            $(cat commits_list.md)
+            ${{ steps.fetch_commits.outputs.commits_body }}
           prerelease: true
           draft: false
           generate_release_notes: false
