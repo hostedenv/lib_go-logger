@@ -188,9 +188,8 @@ jobs:
           # Create a formatted version for the release body
           {
             echo "### Commits in this PR:"
-            echo "```"
+            echo "<br/>"
             echo "$COMMITS"
-            echo "```"
           } > commits_list.md
           BODY=$(cat commits_list.md)
           BODY="${BODY//'%'/'%25'}"
