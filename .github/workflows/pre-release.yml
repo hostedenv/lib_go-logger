@@ -192,7 +192,7 @@ jobs:
           } > commits_list.md
           BODY=$(cat commits_list.md)
           BODY="${BODY//'%'/'%25'}"
-          BODY="${BODY//$'\n'/'%0A'}"
+          BODY="${BODY//$'\n'/'<br/>'}"
           BODY="${BODY//$'\r'/'%0D'}"
           echo "commits_body=$BODY" >> $GITHUB_OUTPUT
         env:
