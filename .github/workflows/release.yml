@@ -15,14 +15,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: checkout-code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
       - name: set-up-go
-        uses: actions/setup-go@v4
+        uses: actions/setup-go@v5
         with:
-          go-version: '1.24.0'
+          go-version: '1.24.3'
 
       - name: run-tests-with-coverage
         id: test_coverage
@@ -105,7 +105,7 @@ jobs:
 
       - name: create-github-release
         id: create_release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_VERSION }}
           name: "Release ${{ env.RELEASE_VERSION }}"
