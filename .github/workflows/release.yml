@@ -46,30 +46,62 @@ jobs:
       - name: generate-release-version
         id: release_version
         run: |
-          # Extract version number without 'v' prefix
-          CURRENT_VERSION=${LATEST_RELEASE#v}
+          # Read version from hosted.yml (library.version field)
+          HOSTED_VERSION=$(grep -E "^\s*version:\s*v[0-9]+\.[0-9]+\.[0-9]+" hosted.yml | grep -A1 "library:" | sed -E 's/.*version:\s*(v[0-9]+\.[0-9]+\.[0-9]+.*)/\1/')
+          echo "Version from hosted.yml: ${HOSTED_VERSION}"
 
-          # If no release exists yet, start with 0.1.0
-          if [ -z "$CURRENT_VERSION" ] || [ "$CURRENT_VERSION" = "null" ]; then
-            CURRENT_VERSION="0.1.0"
+          # Check if it's a pre-release version (has -pre.X suffix)
+          if [[ "${HOSTED_VERSION}" =~ -pre\.[0-9]+ ]]; then
+            echo "Pre-release version detected. Removing pre-release suffix."
+            # Remove the -pre.X suffix to get the release version
+            RELEASE_VERSION=$(echo "${HOSTED_VERSION}" | sed -E 's/(v[0-9]+\.[0-9]+\.[0-9]+)-pre\.[0-9]+/\1/')
+            echo "Release version after removing suffix: ${RELEASE_VERSION}"
+          else
+            echo "Not a pre-release version. Incrementing based on latest GitHub release."
+
+            # Extract version number without 'v' prefix from latest GitHub release
+            CURRENT_VERSION=${LATEST_RELEASE#v}
+
+            # If no release exists yet, start with 0.1.0
+            if [ -z "$CURRENT_VERSION" ] || [ "$CURRENT_VERSION" = "null" ]; then
+              CURRENT_VERSION="0.1.0"
+            fi
+
+            # Split version into components
+            IFS='.' read -r -a VERSION_PARTS <<< "$CURRENT_VERSION"
+            MAJOR="${VERSION_PARTS[0]}"
+            MINOR="${VERSION_PARTS[1]}"
+            PATCH="${VERSION_PARTS[2]}"
+
+            # For releases, we'll use the latest commit message to determine version increment
+            LATEST_COMMIT_MSG=$(git log -1 --pretty=%B)
+
+            # Check for breaking change indicators in the latest commit message
+            if echo "$LATEST_COMMIT_MSG" | grep -E '!|Breaking|MAJOR|Breaking Changes'; then
+              echo "Breaking change detected in commit message. Incrementing MAJOR version."
+              MAJOR=$((MAJOR + 1))
+              MINOR=0
+              PATCH=0
+            # Check for feature indicators in the latest commit message
+            elif echo "$LATEST_COMMIT_MSG" | grep -E 'feat:|feature:|new:'; then
+              echo "Feature detected in commit message. Incrementing MINOR version."
+              MINOR=$((MINOR + 1))
+              PATCH=0
+            else
+              # For all other commit types, increment patch
+              echo "No major or feature changes detected. Incrementing PATCH version."
+              PATCH=$((PATCH + 1))
+            fi
+
+            # Create release version without pre prefix
+            RELEASE_VERSION="v${MAJOR}.${MINOR}.${PATCH}"
           fi
 
-          # Split version into components
-          IFS='.' read -r -a VERSION_PARTS <<< "$CURRENT_VERSION"
-          MAJOR="${VERSION_PARTS[0]}"
-          MINOR="${VERSION_PARTS[1]}"
-          PATCH="${VERSION_PARTS[2]}"
-
-          # Check if patch version contains pre-release suffix and remove it
-          if [[ "$PATCH" == *-* ]]; then
-            PATCH=$(echo "$PATCH" | cut -d'-' -f1)
-          fi
-
-          # Create release version
-          RELEASE_VERSION="v${MAJOR}.${MINOR}.${PATCH}"
           echo "RELEASE_VERSION=${RELEASE_VERSION}" >> $GITHUB_ENV
           echo "release_version=${RELEASE_VERSION}" >> $GITHUB_OUTPUT
-          echo "Release version: ${RELEASE_VERSION}"
+          echo "Final release version: ${RELEASE_VERSION}"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: fetch-commits
         id: fetch_commits
@@ -77,7 +109,7 @@ jobs:
           #!/usr/bin/env bash
           # Get the previous tag
           PREVIOUS_TAG=$(git describe --tags --abbrev=0 --always 2>/dev/null || echo "")
-          
+
           if [ -z "$PREVIOUS_TAG" ]; then
             # If no previous tag, get all commits
             COMMITS=$(git log --pretty=format:"- %s (by @%ae)")
@@ -85,10 +117,10 @@ jobs:
             # Get commits since the last tag
             COMMITS=$(git log ${PREVIOUS_TAG}..HEAD --pretty=format:"- %s (by @%ae)")
           fi
-          
+
           # Save commits to a file
           echo "$COMMITS" > commits.txt
-          
+
           # Create a formatted version for the release body
           {
             echo "### Commits in this release:"
@@ -103,6 +135,22 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: update-version
+        run: |
+          # Update version in hosted.yml
+          sed -i "s/version: v[0-9]*\.[0-9]*\.[0-9]*.*$/version: ${{ env.RELEASE_VERSION }}/" hosted.yml
+
+          # Configure Git
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "actions@github.com"
+
+          # Commit and push changes
+          git add hosted.yml
+          git commit -m "Update version to ${{ env.RELEASE_VERSION }} [skip ci]"
+          git push
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: create-github-release
         id: create_release
         uses: softprops/action-gh-release@v2
@@ -111,9 +159,9 @@ jobs:
           name: "Release ${{ env.RELEASE_VERSION }}"
           body: |
             Official release ${{ env.RELEASE_VERSION }}
-            
+
             Test coverage: ${{ env.COVERAGE }}
-            
+
             ${{ steps.fetch_commits.outputs.commits_body }}
           prerelease: false
           draft: false
