@@ -17,6 +17,7 @@ jobs:
     name: branches-validations
     runs-on: ubuntu-latest
     outputs:
+      head_branch: ${{ steps.pr_branches.outputs.head_branch }}
       head_branch_type: ${{ steps.head_branch_type.outputs.head_branch_type }}
     steps:
       - name: get-pr-branches
@@ -245,10 +246,13 @@ jobs:
           # Update version in hosted.yml
           sed -i "s/version: v[0-9]*\.[0-9]*\.[0-9]*.*$/version: ${{ env.PRERELEASE_VERSION }}/" hosted.yml
 
-          # Configure Git
+      - name: commit-changes
+        run: |
+          # Github setup
           git config --global user.name "GitHub Actions"
           git config --global user.email "actions@github.com"
-
+          git checkout ${{ needs.branches-validations.outputs.head_branch }}
+          
           # Commit and push changes
           git add hosted.yml
           git commit -m "Update version to ${{ env.PRERELEASE_VERSION }} [skip ci]"
