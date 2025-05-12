@@ -11,6 +11,7 @@ permissions:
   pull-requests: write
   contents: write
   id-token: write
+  statuses: write
 
 jobs:
   branches-validations:
@@ -303,3 +304,40 @@ jobs:
         with:
           filePath: release_comment.md
           comment_tag: release
+
+      - name: retrieve-last-commit-sha
+        id: last-commit-sha
+        run: |
+            echo "SHA=$(git rev-parse HEAD)" >> $GITHUB_OUTPUT
+
+      - name: update-statuses-on-success
+        if: ${{ success() }}
+        run: |
+          curl --request POST \
+          --url https://api.github.com/repos/${{ github.repository }}/statuses/${{ steps.last-commit-sha.outputs.SHA }} \
+          --header 'authorization: Bearer ${{ env.GITHUB_TOKEN }}' \
+          --header 'content-type: application/json' \
+          --data '{
+            "context": "pre-release success",
+            "state": "success",
+            "description": "pre-release success",
+            "target_url": "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          }'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: update-statuses-on-failure
+        if: ${{ failure() }}
+        run: |
+          curl --request POST \
+          --url https://api.github.com/repos/${{ github.repository }}/statuses/${{ steps.last-commit-sha.outputs.SHA }} \
+          --header 'authorization: Bearer ${{ env.GITHUB_TOKEN }}' \
+          --header 'content-type: application/json' \
+          --data '{
+            "context": "pre-release failed",
+            "state": "failure",
+            "description":"pre-release failed",
+            "target_url": "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          }'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
