@@ -4,7 +4,7 @@ owner:
   team: core
   admin: @cristianocruz
 library:
-  name: lib_lo-logger
+  name: lib_go-logger
   technology: go
   technology_version: 1.24
   version: v0.1.2
