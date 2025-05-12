@@ -40,6 +40,8 @@ jobs:
           echo "LATEST_RELEASE=${LATEST_RELEASE}" >> $GITHUB_ENV
           echo "latest_release=${LATEST_RELEASE}" >> $GITHUB_OUTPUT
           echo "Latest release: ${LATEST_RELEASE}"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: generate-release-version
         id: release_version
