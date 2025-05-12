@@ -11,63 +11,6 @@ permissions:
   id-token: write
 
 jobs:
-  branches-validations:
-    name: branches-validations
-    runs-on: ubuntu-latest
-    outputs:
-      head_branch_type: ${{ steps.head_branch_type.outputs.head_branch_type }}
-    steps:
-      - name: get-pr-branches
-        id: pr_branches
-        run: |
-          head_branch=$(echo ${{ github.event.pull_request.head.ref }} | sed 's|refs/heads/||')
-          base_branch=$(echo ${{ github.event.pull_request.base.ref }} | sed 's|refs/heads/||')
-          echo "PR #${{ github.event.pull_request.number }} from $head_branch to $base_branch"
-          echo "head_branch=$head_branch" >> $GITHUB_OUTPUT
-          echo "base_branch=$base_branch" >> $GITHUB_OUTPUT
-
-      - name: head-branch-validation
-        run: |
-          echo "Selected head branch is: ${{ steps.pr_branches.outputs.head_branch }}"
-          if [[ ${{ steps.pr_branches.outputs.head_branch }} =~ ^(feature|refactor|chore|docs|fix)\/ ]]; then
-            echo "${{ steps.pr_branches.outputs.head_branch }} is a valid branch for generate a version"
-          else
-            echo "${{ steps.pr_branches.outputs.head_branch }} is not a valid branch for generate a version"
-            echo "Valid branch formats are: feature/, refactor/, chore/, docs/ or fix/"
-            exit 1
-          fi
-
-      - name: base-branch-validation
-        run: |
-          echo "Selected base branch is: ${{ steps.pr_branches.outputs.base_branch }}"
-          if [[ ${{ steps.pr_branches.outputs.base_branch }} =~ ^(main) ]]; then
-            echo "${{ steps.pr_branches.outputs.base_branch }} is a valid branch for generate a version"
-          else
-            echo "${{ steps.pr_branches.outputs.base_branch }} is not a valid branch for generate a version"
-            echo "Only develop branch is a valid base branch"
-            exit 1
-          fi
-
-      - name: get-head-branch-type
-        id: head_branch_type
-        run: |
-          if [[ ${{ steps.pr_branches.outputs.head_branch }} =~ ^(feature)\/ ]]; then
-            echo "Head Branch Type: feature"
-            echo "head_branch_type=feature" >> $GITHUB_OUTPUT
-          elif [[ ${{ steps.pr_branches.outputs.head_branch }} =~ ^(refactor)\/ ]]; then
-            echo "Head Branch Type: refactor"
-            echo "head_branch_type=refactor" >> $GITHUB_OUTPUT
-          elif [[ ${{ steps.pr_branches.outputs.head_branch }} =~ ^(chore)\/ ]]; then
-            echo "Head Branch Type: chore"
-            echo "head_branch_type=chore" >> $GITHUB_OUTPUT
-          elif [[ ${{ steps.pr_branches.outputs.head_branch }} =~ ^(docs)\/ ]]; then
-            echo "Head Branch Type: docs"
-            echo "head_branch_type=docs" >> $GITHUB_OUTPUT
-          elif [[ ${{ steps.pr_branches.outputs.head_branch }} =~ ^(fix)\/ ]]; then
-            echo "Head Branch Type: fix"
-            echo "head_branch_type=fix" >> $GITHUB_OUTPUT
-          fi
-
   release:
     runs-on: ubuntu-latest
     steps:
@@ -135,10 +78,10 @@ jobs:
           
           if [ -z "$PREVIOUS_TAG" ]; then
             # If no previous tag, get all commits
-            COMMITS=$(git log --pretty=format:"- %s (by @%an)")
+            COMMITS=$(git log --pretty=format:"- %s (by @%ae)")
           else
             # Get commits since the last tag
-            COMMITS=$(git log ${PREVIOUS_TAG}..HEAD --pretty=format:"- %s (by @%an)")
+            COMMITS=$(git log ${PREVIOUS_TAG}..HEAD --pretty=format:"- %s (by @%ae)")
           fi
           
           # Save commits to a file
@@ -172,6 +115,6 @@ jobs:
             ${{ steps.fetch_commits.outputs.commits_body }}
           prerelease: false
           draft: false
-          generate_release_notes: true
+          generate_release_notes: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
