@@ -1,5 +1,5 @@
 name: pre-release-pipeline
-run-name: "pre-release-pipeline for PR #${{ github.event.pull_request.number }}"
+run-name: "pre-release-pipeline for PR #${{ github.event.pull_request.number }} by @${{ github.actor }}"
 
 on:
   pull_request:
@@ -189,6 +189,12 @@ jobs:
             echo "## Commits in this PR:"
             echo "$COMMITS"
           } > commits_list.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: read-commits-body
+        id: read_commits_body
+        run: |
           BODY=$(cat commits_list.md)
           echo "commits_body=$BODY" >> $GITHUB_OUTPUT
         env:
@@ -207,7 +213,7 @@ jobs:
 
             Test coverage: ${{ env.COVERAGE }}
 
-            ${{ steps.fetch_commits.outputs.commits_body }}
+            ${{ steps.read_commits_body.outputs.commits_body }}
           prerelease: true
           draft: false
           generate_release_notes: false
