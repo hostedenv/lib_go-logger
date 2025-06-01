@@ -154,8 +154,8 @@ jobs:
       - name: comment-pr-with-coverage
         uses: thollander/actions-comment-pull-request@v3
         with:
-          filePath: coverage_report.md
-          comment_tag: coverage
+          file-path: coverage_report.md
+          comment-tag: coverage
 
       - name: get-latest-release
         id: latest_release
@@ -304,8 +304,8 @@ jobs:
       - name: comment-pr-with-release-info
         uses: thollander/actions-comment-pull-request@v3
         with:
-          filePath: release_comment.md
-          comment_tag: release
+          file-path: release_comment.md
+          comment-tag: release
 
       - name: retrieve-last-commit-sha
         id: last-commit-sha
