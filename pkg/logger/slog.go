@@ -41,16 +41,32 @@ func NewSlogLogger(logLevel LogLevel, attrs ...LogAttrs) *SlogLogger {
 }
 
 func (s *SlogLogger) adaptAttrs(attrs ...LogAttrs) []any {
-	values := make([]any, len(s.attrs)+len(attrs))
-	for i, attr := range append(s.attrs, attrs...) {
+	total := len(s.attrs) + len(attrs)
+	values := make([]any, total)
+	i := 0
+	for _, attr := range s.attrs {
 		values[i] = slog.Any(attr.Key, attr.Value)
+		i++
+	}
+	for _, attr := range attrs {
+		values[i] = slog.Any(attr.Key, attr.Value)
+		i++
 	}
 	return values
 }
 
 func (s *SlogLogger) AppendAttrs(attrs ...LogAttrs) Logger {
-	s.attrs = append(s.attrs, attrs...)
-	return s
+	if len(attrs) == 0 {
+		return s
+	}
+	n := len(s.attrs) + len(attrs)
+	merged := make([]LogAttrs, n)
+	copy(merged, s.attrs)
+	copy(merged[len(s.attrs):], attrs)
+	return &SlogLogger{
+		logger: s.logger,
+		attrs:  merged,
+	}
 }
 
 func (s *SlogLogger) log(level func(string, ...any), msg string, attrs ...LogAttrs) {
