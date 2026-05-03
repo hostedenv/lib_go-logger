@@ -63,14 +63,15 @@ func TestNewSlogLoggerWithDebug(t *testing.T) {
 }
 
 func TestAppendAttrsAppendsAttributes(t *testing.T) {
-	logger := NewTestSlogLogger()
+	base := NewTestSlogLogger()
 	attr1 := NewLogAttrs("key1", "value1")
 	attr2 := NewLogAttrs("key2", "value2")
 
-	logger.AppendAttrs(attr1, attr2)
-	assert.Equal(t, 2, len(logger.attrs))
-	assert.Equal(t, attr1, logger.attrs[0])
-	assert.Equal(t, attr2, logger.attrs[1])
+	child := base.AppendAttrs(attr1, attr2).(*SlogLogger)
+	assert.Equal(t, 0, len(base.attrs))
+	assert.Equal(t, 2, len(child.attrs))
+	assert.Equal(t, attr1, child.attrs[0])
+	assert.Equal(t, attr2, child.attrs[1])
 }
 
 func TestDebugLogsDebugMessage(t *testing.T) {
