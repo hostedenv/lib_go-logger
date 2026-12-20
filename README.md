@@ -1,5 +1,8 @@
 # lib_go-logger
 
+MIT licensed. Catalog: https://hostedenv.com/docs/libraries.
+`Error` and `Fatal` accept a nil error.
+
 `github.com/hostedenv/lib_go-logger/pkg/logger` is a structured logging package for Go that wraps around the `slog` package. It provides various log levels and allows for the inclusion of custom attributes in log messages.
 
 ## Installation
@@ -217,3 +220,7 @@ func TestLoggerExample(t *testing.T) {
 - Follow standard Go code style and conventions as outlined in [Effective Go](https://golang.org/doc/effective_go) and [Go Code Review Comments](https://github.com/golang/go/wiki/CodeReviewComments).
 - Use `gofmt` or `goimports` to format code.
 - Add comprehensive comments for exported functions, types, and constants.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

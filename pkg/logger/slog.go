@@ -95,11 +95,18 @@ func (s *SlogLogger) Warning(msg string, attrs ...LogAttrs) {
 	s.logWithCaller(s.logger.Warn, msg, attrs...)
 }
 
+func errorText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}
+
 func (s *SlogLogger) Error(msg string, err error, attrs ...LogAttrs) {
-	s.logWithCaller(s.logger.Error, msg, append(attrs, LogAttrs{"error", err.Error()})...)
+	s.logWithCaller(s.logger.Error, msg, append(attrs, LogAttrs{"error", errorText(err)})...)
 }
 
 func (s *SlogLogger) Fatal(msg string, err error, attrs ...LogAttrs) {
-	s.logWithCaller(s.logger.Error, msg, append(attrs, LogAttrs{"error", err.Error()})...)
+	s.logWithCaller(s.logger.Error, msg, append(attrs, LogAttrs{"error", errorText(err)})...)
 	os.Exit(1)
 }
